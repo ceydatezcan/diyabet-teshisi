@@ -41,5 +41,5 @@ Pima Indians Diabetes: 768 kişi, 8 ölçüm, 1 sonuç (diyabetli / sağlıklı)
 
 ## Araçlar
 
-Python, Pandas, Scikit-learn, imbalanced-learn, XGBoost, Matplotlib, Seaborn, Google Colab
+Python, Pandas, Scikit-learn, imbalanced-learn, XGBoost, Matplotlib, Seaborn, Google Colab, Flask, SQLite, SHAP, pytest
 
