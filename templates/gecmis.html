@@ -1,0 +1,28 @@
+{% extends "taban.html" %}
+{% block baslik %}Geçmiş - Diyabet Risk Tahmini{% endblock %}
+{% block icerik %}
+<h1>Geçmiş tahminler</h1>
+<form class="ara" method="get">
+  <label for="ara">Kayıt kodu</label>
+  <div class="kutu"><input id="ara" name="kod" value="{{ aranan }}" maxlength="12"></div>
+  <button>Ara</button>
+</form>
+{% if kayitlar %}
+<div class="tablo"><table>
+  <thead><tr><th>Tarih</th><th>Kod</th><th>Kan şekeri</th><th>VKİ</th><th>Yaş</th><th>Risk</th><th></th></tr></thead>
+  <tbody>
+  {% for k in kayitlar %}
+    <tr>
+      <td><a href="{{ url_for('sonuc', tahmin_id=k.id) }}">{{ k.tarih | tarih }}</a></td>
+      <td>{{ k.kod or '-' }}</td><td>{{ '%g' | format(k.Glucose) }}</td><td>{{ '%g' | format(k.BMI) }}</td><td>{{ k.Age }}</td>
+      <td class="{{ 'riskli' if k.riskli else 'dusuk' }}"><b>%{{ (k.risk * 100) | round | int }}</b></td>
+      <td><form method="post" action="{{ url_for('sil', tahmin_id=k.id) }}">
+        <input type="hidden" name="anahtar" value="{{ session.anahtar }}"><button class="sil">Sil</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="aciklama">{{ 'Bu koda ait kayıt bulunamadı.' if aranan else 'Henüz kayıt yok. İlk tahmini yaptığınızda burada görünecek.' }}</p>
+{% endif %}
+{% endblock %}

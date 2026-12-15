@@ -1,0 +1,30 @@
+{% extends "taban.html" %}
+{% block baslik %}Sonuç - Diyabet Risk Tahmini{% endblock %}
+{% block icerik %}
+{% set yuzde = (sonuc.risk * 100) | round | int %}
+{% set esik_yuzde = (sonuc.esik * 100) | round | int %}
+<h1>Tahmin edilen risk</h1>
+<p class="aciklama">{{ sonuc.tarih | tarih }}{% if sonuc.kod %} · {{ sonuc.kod }}{% endif %}</p>
+<section class="sonuc {{ 'riskli' if sonuc.riskli else 'dusuk' }}">
+  <p class="yuzde">%{{ yuzde }}</p>
+  <p>{% if sonuc.riskli %}Karar eşiğinin üstünde. Bir hekime danışılması önerilir.
+     {% else %}Karar eşiğinin altında. Bu, hastalık olmadığını kesin göstermez.{% endif %}</p>
+  <div class="cubuk"><i style="width: {{ yuzde }}%"></i><em style="left: {{ esik_yuzde }}%"></em></div>
+  <p class="kucuk">Karar eşiği: %{{ esik_yuzde }}</p>
+</section>
+
+<h2>Bu sonucu ne etkiledi?</h2>
+{% set en_buyuk = sonuc.etkiler | map(attribute='etki') | map('abs') | max %}
+<ul class="etkiler">
+{% for e in sonuc.etkiler %}
+  <li>
+    <span>{{ e.ad }}</span>
+    <div class="etki"><i class="{{ 'arti' if e.etki > 0 else 'eksi' }}"
+      style="width: {{ (e.etki | abs / en_buyuk * 100) | round if en_buyuk else 0 }}%"></i></div>
+    <small>{{ 'riski artırdı' if e.etki > 0 else 'riski azalttı' }}</small>
+  </li>
+{% endfor %}
+</ul>
+{% if sonuc.eksik %}<p class="aciklama">{{ sonuc.eksik }} ölçüm boş bırakıldı. Bunların yerine eğitim verisindeki ortanca değer kullanıldı.</p>{% endif %}
+<a class="dugme" href="{{ url_for('form') }}">Yeni tahmin</a>
+{% endblock %}

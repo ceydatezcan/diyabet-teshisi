@@ -1,0 +1,28 @@
+{% extends "taban.html" %}
+{% block icerik %}
+<h1>Ölçümleri girin</h1>
+<p class="aciklama">Yıldızlı alanlar zorunlu. Bilmediğiniz diğer ölçümleri boş bırakabilirsiniz.</p>
+<form method="post" action="{{ url_for('tahmin') }}" novalidate>
+  <input type="hidden" name="anahtar" value="{{ session.anahtar }}">
+  <div class="alanlar">
+  {% for sutun, ad, birim, en_az, en_cok, zorunlu in alanlar %}
+    <div class="alan {{ 'hatali' if sutun in hatalar }}">
+      <label for="{{ sutun }}">{{ ad }}{% if zorunlu %} <b>*</b>{% endif %}</label>
+      <div class="kutu">
+        <input id="{{ sutun }}" name="{{ sutun }}" inputmode="decimal" autocomplete="off"
+               value="{{ form.get(sutun, '') }}" placeholder="{{ en_az }} - {{ en_cok }}"
+               {% if sutun in hatalar %}aria-invalid="true" aria-describedby="h-{{ sutun }}"{% endif %}>
+        <span>{{ birim }}</span>
+      </div>
+      {% if sutun in hatalar %}<p class="hata" id="h-{{ sutun }}">{{ hatalar[sutun] }}</p>{% endif %}
+    </div>
+  {% endfor %}
+    <div class="alan {{ 'hatali' if 'kod' in hatalar }}">
+      <label for="kod">Kayıt kodu</label>
+      <div class="kutu"><input id="kod" name="kod" maxlength="12" autocomplete="off" value="{{ form.get('kod', '') }}" placeholder="örnek: K-001"></div>
+      {% if 'kod' in hatalar %}<p class="hata">{{ hatalar.kod }}</p>{% else %}<p class="kucuk">Geçmişte bulmak için. Ad soyad veya T.C. kimlik no yazmayın.</p>{% endif %}
+    </div>
+  </div>
+  <button>Riski hesapla</button>
+</form>
+{% endblock %}
