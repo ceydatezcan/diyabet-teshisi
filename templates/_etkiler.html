@@ -1,0 +1,11 @@
+{% set en_buyuk = sonuc.etkiler | map(attribute='etki') | map('abs') | max %}
+<ul class="etkiler">
+{% for e in sonuc.etkiler[:6] %}
+  <li>
+    <span>{{ e.ad }}</span>
+    <div class="etki"><i class="{{ 'arti' if e.etki > 0 else 'eksi' }}"
+      style="width: {{ (e.etki | abs / en_buyuk * 100) | round if en_buyuk else 0 }}%"></i></div>
+    <small>{{ 'riski artırdı' if e.etki > 0 else 'riski azalttı' }}</small>
+  </li>
+{% endfor %}
+</ul>

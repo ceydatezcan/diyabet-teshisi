@@ -1,0 +1,16 @@
+{% extends "taban.html" %}
+{% block icerik %}
+<h1>Diyabet riskinizi iki adımda değerlendirin</h1>
+<div class="adimlar">
+  <section>
+    <h2>1. Ön tarama</h2>
+    <p>Kan testi gerekmez. Yaş, kilo ve genel sağlıkla ilgili birkaç soruyu cevaplayın.</p>
+    <a class="dugme" href="{{ url_for('tarama') }}">Ön taramayı başlat</a>
+  </section>
+  <section>
+    <h2>2. Ölçümlerle değerlendirme</h2>
+    <p>Glikoz tolerans testi sonucunuz varsa ölçümleri girin. 21 yaş ve üstü kadınlar için.</p>
+    <a class="dugme ikincil" href="{{ url_for('form') }}">Ölçümleri gir</a>
+  </section>
+</div>
+{% endblock %}

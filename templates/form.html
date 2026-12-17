@@ -1,9 +1,12 @@
 {% extends "taban.html" %}
+{% block kapsam %}Bu model 21 yaş ve üstü Pima kökenli kadınların verisiyle eğitilmiştir, başka gruplarda yanılabilir.{% endblock %}
 {% block icerik %}
 <h1>Ölçümleri girin</h1>
+<p class="uyari">Bu bölüm 21 yaş ve üstü kadınlar için. Model yalnızca bu grubun verisiyle eğitildi.</p>
 <p class="aciklama">Yıldızlı alanlar zorunlu. Bilmediğiniz diğer ölçümleri boş bırakabilirsiniz.</p>
 <form method="post" action="{{ url_for('tahmin') }}" novalidate>
   <input type="hidden" name="anahtar" value="{{ session.anahtar }}">
+  <input type="hidden" name="tarama_id" value="{{ form.get('tarama_id', '') }}">
   <div class="alanlar">
   {% for sutun, ad, birim, en_az, en_cok, zorunlu in alanlar %}
     <div class="alan {{ 'hatali' if sutun in hatalar }}">

@@ -1,0 +1,26 @@
+{% extends "taban.html" %}
+{% block baslik %}Ön tarama sonucu - Diyabet Risk Tahmini{% endblock %}
+{% block kapsam %}Ön tarama modeli ABD'deki yetişkinlerin anket cevaplarıyla eğitilmiştir, başka ülkelerde yanılabilir.{% endblock %}
+{% block icerik %}
+<h1>Ön tarama sonucu</h1>
+<p class="aciklama">{{ sonuc.tarih | tarih }}{% if sonuc.kod %} · {{ sonuc.kod }}{% endif %}</p>
+<section class="sonuc {{ 'riskli' if sonuc.riskli else 'dusuk' }}">
+  <p class="yuzde">{{ sonuc.risk | yuzde }}</p>
+  <p>Benzer cevapları verenlerde tahmin edilen diyabet veya prediyabet oranı.</p>
+  <div class="cubuk"><i style="width: {{ (sonuc.risk * 100) | round(1) }}%"></i><em style="left: {{ (sonuc.esik * 100) | round | int }}%"></em></div>
+  <p class="kucuk">Teste yönlendirme sınırı: {{ sonuc.esik | yuzde }}. Ankete katılanların ortalaması: %14.</p>
+</section>
+{% if sonuc.riskli %}
+<section class="sonraki">
+  <h2>Sonraki adım: kan testi</h2>
+  <p>Sınırın üstündesiniz. Bu, diyabet olduğunuz anlamına gelmez. Bir sağlık kuruluşunda kan şekeri testi yaptırmanız önerilir.</p>
+  {% if uygun %}<a class="dugme" href="{{ url_for('form', tarama=sonuc.id) }}">Test sonucum var, ölçümleri gir</a>
+  {% else %}<p class="kucuk">Uygulamadaki ölçüm modeli yalnızca 21 yaş ve üstü kadınların verisiyle eğitildiği için size uygun değil. Test sonucunuzu hekiminiz değerlendirmelidir.</p>{% endif %}
+</section>
+{% else %}
+<p>Sınırın altındasınız. Bu, hastalık olmadığını kesin göstermez. Sık susama veya sık idrara çıkma gibi bir şikâyetiniz varsa hekime başvurun.</p>
+{% endif %}
+<h2>Bu sonucu ne etkiledi?</h2>
+{% include '_etkiler.html' %}
+<a class="dugme ikincil" href="{{ url_for('tarama') }}">Yeni ön tarama</a>
+{% endblock %}

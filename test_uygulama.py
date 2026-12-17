@@ -6,9 +6,15 @@ import pytest
 import veritabani as vt
 from app import app
 from tahmin import degerleri_kontrol_et, tahmin_et
+from tarama import cevaplari_kontrol_et, tara, yas_grubu
 
 YUKSEK = {"Glucose": "180", "BMI": "38,5", "Age": "50", "Insulin": "200"}
 DUSUK = {"Glucose": "85", "BMI": "22", "Age": "23", "Pregnancies": "0"}
+
+TARAMA_RISKLI = {"yas": "62", "boy": "165", "kilo": "92", "Sex": "0", "GenHlth": "4", "HighBP": "1", "HighChol": "1",
+                 "HeartDiseaseorAttack": "0", "Stroke": "0", "DiffWalk": "1", "PhysActivity": "0"}
+TARAMA_DUSUK = {"yas": "24", "boy": "170", "kilo": "60", "Sex": "0", "GenHlth": "1", "HighBP": "0", "HighChol": "0",
+                "HeartDiseaseorAttack": "0", "Stroke": "0", "DiffWalk": "0", "PhysActivity": "1"}
 
 
 @pytest.fixture
@@ -21,7 +27,7 @@ def site(tmp_path):
 
 
 def gonder(site, adres="/tahmin", **alanlar):
-    sayfa = site.get("/").get_data(as_text=True)
+    sayfa = site.get("/olcum").get_data(as_text=True)
     anahtar = re.search(r'name="anahtar" value="(\w+)"', sayfa).group(1)
     return site.post(adres, data={**alanlar, "anahtar": anahtar}, follow_redirects=True)
 
@@ -103,3 +109,45 @@ def test_zararli_kod_calistirilamaz(site):
 def test_disaridan_gonderilen_form_reddedilir(site):
     assert site.post("/tahmin", data=YUKSEK).status_code == 400
     assert site.post("/sil/1").status_code == 400
+    assert site.post("/tarama", data=TARAMA_RISKLI).status_code == 400
+
+
+# ---- Ön tarama ----
+def test_taramada_riskli_ve_dusuk_riskli_kisi_ayrisir():
+    riskli, dusuk = (tara(cevaplari_kontrol_et(k)[0]) for k in (TARAMA_RISKLI, TARAMA_DUSUK))
+    assert riskli["riskli"] and round(riskli["risk"] * 100) == 49
+    assert not dusuk["riskli"] and dusuk["risk"] < 0.01
+
+
+@pytest.mark.parametrize("yas, grup", [(18, 1), (24, 1), (25, 2), (29, 2), (30, 3), (79, 12), (80, 13), (110, 13)])
+def test_yas_dogru_gruba_girer(yas, grup):
+    assert yas_grubu(yas) == grup
+
+
+@pytest.mark.parametrize("alan, deger", [
+    ("yas", "17"), ("yas", ""), ("boy", "1,65"), ("kilo", "abc"), ("Sex", "2"), ("GenHlth", ""), ("HighBP", "evet")])
+def test_taramada_hatali_cevap_reddedilir(site, alan, deger):
+    assert gonder(site, "/tarama", **{**TARAMA_RISKLI, alan: deger}).status_code == 400
+    assert vt.tarama_listele(app.config["VERITABANI"]) == []
+
+
+def test_taramadan_olcume_bilgiler_tasinir_ve_kayitlar_baglanir(site):
+    sayfa = gonder(site, "/tarama", **TARAMA_RISKLI, kod="K-010").get_data(as_text=True)
+    assert "%49" in sayfa and "/olcum?tarama=1" in sayfa
+    form = site.get("/olcum?tarama=1").get_data(as_text=True)
+    assert 'value="62"' in form and 'value="33.8"' in form and 'value="K-010"' in form
+    gonder(site, **YUKSEK, tarama_id="1")
+    assert kayitlar()[0]["tarama_id"] == 1
+
+
+def test_erkek_kullanici_kadin_verisiyle_egitilen_modele_yonlendirilmez(site):
+    sayfa = gonder(site, "/tarama", **{**TARAMA_RISKLI, "Sex": "1"}).get_data(as_text=True)
+    assert "size uygun değil" in sayfa and "/olcum?tarama=" not in sayfa
+
+
+def test_tarama_silinince_olcum_kaydi_kalir(site):
+    gonder(site, "/tarama", **TARAMA_RISKLI)
+    gonder(site, **YUKSEK, tarama_id="1")
+    gonder(site, "/tarama/sil/1")
+    assert vt.tarama_listele(app.config["VERITABANI"]) == []
+    assert len(kayitlar()) == 1 and kayitlar()[0]["tarama_id"] is None
