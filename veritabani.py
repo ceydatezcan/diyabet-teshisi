@@ -19,14 +19,15 @@ CREATE TABLE IF NOT EXISTS taramalar (
     BMI                   REAL NOT NULL,
     Sex                   INTEGER NOT NULL,
     GenHlth               INTEGER NOT NULL CHECK (GenHlth BETWEEN 1 AND 5),
-    HighBP                INTEGER NOT NULL,
-    HighChol              INTEGER NOT NULL,
-    HeartDiseaseorAttack  INTEGER NOT NULL,
-    Stroke                INTEGER NOT NULL,
-    DiffWalk              INTEGER NOT NULL,
-    PhysActivity          INTEGER NOT NULL,
+    HighBP                INTEGER,
+    HighChol              INTEGER,
+    HeartDiseaseorAttack  INTEGER,
+    Stroke                INTEGER,
+    DiffWalk              INTEGER,
+    PhysActivity          INTEGER,
     risk                  REAL NOT NULL CHECK (risk BETWEEN 0 AND 1),
-    riskli                INTEGER NOT NULL CHECK (riskli IN (0, 1))
+    riskli                INTEGER NOT NULL CHECK (riskli IN (0, 1)),
+    soru_sayisi           INTEGER
 );
 CREATE TABLE IF NOT EXISTS tarama_etkileri (
     tarama_id  INTEGER NOT NULL REFERENCES taramalar(id) ON DELETE CASCADE,
@@ -78,13 +79,33 @@ def baglan(yol):
 
 
 def kur(yol):
-    """Tabloları oluşturur. Eski sürümden kalan veritabanına eksik sütunu ekler."""
+    """Tabloları oluşturur. Eski sürümden kalan veritabanını yeni yapıya taşır, kayıtları korur."""
     with baglan(yol) as vt:
         vt.executescript(SEMA)
         sutunlar = [s["name"] for s in vt.execute("PRAGMA table_info(tahminler)")]
         if "tarama_id" not in sutunlar:
             vt.execute("ALTER TABLE tahminler ADD COLUMN tarama_id INTEGER "
                        "REFERENCES taramalar(id) ON DELETE SET NULL")
+        eski = [s["name"] for s in vt.execute("PRAGMA table_info(taramalar)")]
+    if "soru_sayisi" not in eski:
+        _taramalari_tasi(yol, eski)
+
+
+def _taramalari_tasi(yol, eski_sutunlar):
+    """Uyarlanabilir sorularla bazı sorular boş kalabilir. SQLite sütun kuralını değiştirmeye
+    izin vermediği için tablo yeni yapıyla kurulur ve eski kayıtlar içine kopyalanır."""
+    yeni_tablo = SEMA[SEMA.index("CREATE TABLE IF NOT EXISTS taramalar"):SEMA.index("CREATE TABLE IF NOT EXISTS tarama_etkileri")]
+    vt = sqlite3.connect(yol)
+    try:
+        vt.execute("PRAGMA foreign_keys = OFF")     # tablo silinirken bağlı kayıtlar silinmesin
+        with vt:
+            vt.execute(yeni_tablo.replace("IF NOT EXISTS taramalar", "taramalar_yeni"))
+            sutunlar = ", ".join(eski_sutunlar)
+            vt.execute(f"INSERT INTO taramalar_yeni ({sutunlar}, soru_sayisi) SELECT {sutunlar}, 10 FROM taramalar")
+            vt.execute("DROP TABLE taramalar")
+            vt.execute("ALTER TABLE taramalar_yeni RENAME TO taramalar")
+    finally:
+        vt.close()
 
 
 def _kaydet(yol, tablo, etki_tablosu, alanlar, sonuc, model_adi, esik):
@@ -146,7 +167,7 @@ def sil(yol, tahmin_id):
 
 # ---- Ön tarama ----
 def tarama_kaydet(yol, kod, cevaplar, sonuc, model_adi, esik):
-    alanlar = {"kod": kod, **{c: cevaplar[c] for c in CEVAPLAR}}
+    alanlar = {"kod": kod, "soru_sayisi": sonuc["soru_sayisi"], **{c: cevaplar.get(c) for c in CEVAPLAR}}
     return _kaydet(yol, "taramalar", "tarama_etkileri", alanlar, sonuc, model_adi, esik)
 
 

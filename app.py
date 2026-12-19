@@ -11,7 +11,7 @@ import veritabani as vt
 from tahmin import ALANLAR, ESIK, degerleri_kontrol_et, tahmin_et
 
 MODEL_ADI = "Kalibre edilmiş Random Forest"
-TARAMA_MODELI = "Gradient Boosting (ön tarama)"
+TARAMA_MODELI = "Gradient Boosting, uyarlanabilir sorular (ön tarama)"
 
 app = Flask(__name__)
 app.config.update(
@@ -61,14 +61,17 @@ def ana_sayfa():
 # ---- 1. aşama: ön tarama ----
 @app.route("/tarama", methods=["GET", "POST"])
 def tarama():
+    """Önce temel bilgiler, sonra sonuç netleşene kadar her sayfada bir soru."""
     if request.method == "GET":
-        return render_template("tarama.html", sayilar=tr.SAYILAR, secmeli=tr.SECMELI, form={}, hatalar={})
-    cevaplar, hatalar = tr.cevaplari_kontrol_et(request.form)
+        return render_template("tarama.html", tr=tr, form={}, hatalar={}, soru=None)
+    cevaplar, hatalar, soru, sonuc = tr.ilerle(request.form)
     kod = kodu_al(hatalar)
-    if hatalar:
-        return render_template("tarama.html", sayilar=tr.SAYILAR, secmeli=tr.SECMELI,
-                               form=request.form, hatalar=hatalar), 400
-    yeni_id = vt.tarama_kaydet(app.config["VERITABANI"], kod, cevaplar, tr.tara(cevaplar), TARAMA_MODELI, tr.ESIK)
+    if hatalar or soru:
+        if "kod" in hatalar:          # kod ilk sayfada yazılır, oraya dönülür
+            soru = None
+        return render_template("tarama.html", tr=tr, form=request.form, hatalar=hatalar, soru=soru,
+                               sira=list(tr.SIRA).index(soru) + 4 if soru else None), 400 if hatalar else 200
+    yeni_id = vt.tarama_kaydet(app.config["VERITABANI"], kod, cevaplar, sonuc, TARAMA_MODELI, tr.ESIK)
     return redirect(url_for("tarama_sonucu", tarama_id=yeni_id), 303)
 
 

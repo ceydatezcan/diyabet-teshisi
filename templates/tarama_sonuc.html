@@ -8,7 +8,7 @@
   <p class="yuzde">{{ sonuc.risk | yuzde }}</p>
   <p>Benzer cevapları verenlerde tahmin edilen diyabet veya prediyabet oranı.</p>
   <div class="cubuk"><i style="width: {{ (sonuc.risk * 100) | round(1) }}%"></i><em style="left: {{ (sonuc.esik * 100) | round | int }}%"></em></div>
-  <p class="kucuk">Teste yönlendirme sınırı: {{ sonuc.esik | yuzde }}. Ankete katılanların ortalaması: %14.</p>
+  <p class="kucuk">Teste yönlendirme sınırı: {{ sonuc.esik | yuzde }}. Ankete katılanların ortalaması: %14.{% if sonuc.soru_sayisi %} Cevaplanan soru: {{ sonuc.soru_sayisi }}.{% endif %}</p>
 </section>
 {% if sonuc.riskli %}
 <section class="sonraki">

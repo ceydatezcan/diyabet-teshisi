@@ -15,6 +15,10 @@ TARAMA_RISKLI = {"yas": "62", "boy": "165", "kilo": "92", "Sex": "0", "GenHlth":
                  "HeartDiseaseorAttack": "0", "Stroke": "0", "DiffWalk": "1", "PhysActivity": "0"}
 TARAMA_DUSUK = {"yas": "24", "boy": "170", "kilo": "60", "Sex": "0", "GenHlth": "1", "HighBP": "0", "HighChol": "0",
                 "HeartDiseaseorAttack": "0", "Stroke": "0", "DiffWalk": "0", "PhysActivity": "1"}
+# Sonucu ilk sorularda netleşmeyen, 10 sorunun hepsini cevaplayan kişi
+TARAMA_BELIRSIZ = {"yas": "48", "boy": "162", "kilo": "78", "Sex": "0", "GenHlth": "3", "HighBP": "1", "HighChol": "1",
+                   "HeartDiseaseorAttack": "0", "Stroke": "0", "DiffWalk": "0", "PhysActivity": "1"}
+TEMEL = {k: TARAMA_BELIRSIZ[k] for k in ("yas", "boy", "kilo", "Sex")}
 
 
 @pytest.fixture
@@ -114,8 +118,8 @@ def test_disaridan_gonderilen_form_reddedilir(site):
 
 # ---- Ön tarama ----
 def test_taramada_riskli_ve_dusuk_riskli_kisi_ayrisir():
-    riskli, dusuk = (tara(cevaplari_kontrol_et(k)[0]) for k in (TARAMA_RISKLI, TARAMA_DUSUK))
-    assert riskli["riskli"] and round(riskli["risk"] * 100) == 49
+    riskli, dusuk = (tara_sonucu(k) for k in (TARAMA_RISKLI, TARAMA_DUSUK))
+    assert riskli["riskli"] and round(riskli["risk"] * 100) == 45
     assert not dusuk["riskli"] and dusuk["risk"] < 0.01
 
 
@@ -127,13 +131,13 @@ def test_yas_dogru_gruba_girer(yas, grup):
 @pytest.mark.parametrize("alan, deger", [
     ("yas", "17"), ("yas", ""), ("boy", "1,65"), ("kilo", "abc"), ("Sex", "2"), ("GenHlth", ""), ("HighBP", "evet")])
 def test_taramada_hatali_cevap_reddedilir(site, alan, deger):
-    assert gonder(site, "/tarama", **{**TARAMA_RISKLI, alan: deger}).status_code == 400
+    assert gonder(site, "/tarama", **{**TARAMA_BELIRSIZ, alan: deger}).status_code == 400
     assert vt.tarama_listele(app.config["VERITABANI"]) == []
 
 
 def test_taramadan_olcume_bilgiler_tasinir_ve_kayitlar_baglanir(site):
     sayfa = gonder(site, "/tarama", **TARAMA_RISKLI, kod="K-010").get_data(as_text=True)
-    assert "%49" in sayfa and "/olcum?tarama=1" in sayfa
+    assert "%45" in sayfa and "/olcum?tarama=1" in sayfa
     form = site.get("/olcum?tarama=1").get_data(as_text=True)
     assert 'value="62"' in form and 'value="33.8"' in form and 'value="K-010"' in form
     gonder(site, **YUKSEK, tarama_id="1")
@@ -151,3 +155,65 @@ def test_tarama_silinince_olcum_kaydi_kalir(site):
     gonder(site, "/tarama/sil/1")
     assert vt.tarama_listele(app.config["VERITABANI"]) == []
     assert len(kayitlar()) == 1 and kayitlar()[0]["tarama_id"] is None
+
+
+# ---- Uyarlanabilir sorular ----
+def test_temel_bilgilerden_sonra_ilk_soru_gelir(site):
+    cevap = gonder(site, "/tarama", **TEMEL)
+    sayfa = cevap.get_data(as_text=True)
+    assert cevap.status_code == 200 and "Genel sağlığınızı" in sayfa and 'name="yas" value="48"' in sayfa
+    assert vt.tarama_listele(app.config["VERITABANI"]) == []
+
+
+def test_secim_yapmadan_devam_edilemez(site):
+    cevap = gonder(site, "/tarama", **TEMEL, soru="GenHlth")
+    assert cevap.status_code == 400 and "Bir seçenek işaretleyin" in cevap.get_data(as_text=True)
+
+
+def test_sonucu_net_kisiler_az_soru_cevaplar(site):
+    for kisi in (TARAMA_DUSUK, TARAMA_RISKLI):
+        assert tara_ve_soru_say(kisi) == 4
+
+
+def test_belirsiz_kisi_butun_sorulari_cevaplar():
+    assert tara_ve_soru_say(TARAMA_BELIRSIZ) == 10
+
+
+def test_sorular_tek_tek_sorulunca_sonuc_ayni_cikar(site):
+    """Tarayıcıdaki gibi her sayfada tek cevap gönderilir."""
+    gonderilen = dict(TEMEL)
+    for _ in range(10):
+        sayfa = gonder(site, "/tarama", **gonderilen).get_data(as_text=True)
+        soru = re.search(r'name="soru" value="(\w+)"', sayfa)
+        if not soru:
+            break
+        gonderilen[soru.group(1)] = TARAMA_BELIRSIZ[soru.group(1)]
+    kayit = vt.tarama_listele(app.config["VERITABANI"])[0]
+    assert kayit["soru_sayisi"] == 10 and abs(kayit["risk"] - tara(cevaplari_kontrol_et(TARAMA_BELIRSIZ)[0])["risk"]) < 1e-9
+
+
+def test_eski_veritabani_kayitlari_korunarak_tasinir(tmp_path):
+    import sqlite3
+    yol = str(tmp_path / "eski.db")
+    eski = vt.SEMA.replace("    soru_sayisi           INTEGER\n", "").replace("riskli IN (0, 1)),\n);", "riskli IN (0, 1))\n);")
+    for c in ["HighBP", "HighChol", "HeartDiseaseorAttack", "Stroke", "DiffWalk", "PhysActivity"]:
+        eski = re.sub(rf"(    {c} +)INTEGER,", r"\1INTEGER NOT NULL,", eski)
+    with sqlite3.connect(yol) as b:
+        b.executescript(eski)
+        b.execute("INSERT INTO modeller VALUES (1, 'eski', 0.13)")
+        b.execute("INSERT INTO taramalar VALUES (1,'2026-12-15T10:00:00','K-1',1,62,33.8,0,4,1,1,0,0,1,0,0.49,1)")
+        b.execute("INSERT INTO tarama_etkileri VALUES (1, 'Yaş', 0.2)")
+    vt.kur(yol)
+    kayit = vt.tarama_getir(yol, 1)
+    assert kayit["kod"] == "K-1" and kayit["soru_sayisi"] == 10 and len(kayit["etkiler"]) == 1
+    vt.tarama_kaydet(yol, "", {"yas": 30, "BMI": 22.0, "Sex": 0, "GenHlth": 1}, {"risk": 0.01, "riskli": False,
+                     "etkiler": [], "soru_sayisi": 4}, "yeni", 0.13)
+
+
+def tara_ve_soru_say(kisi):
+    return tara_sonucu(kisi)["soru_sayisi"]
+
+
+def tara_sonucu(kisi):
+    from tarama import ilerle
+    return ilerle(kisi)[3]

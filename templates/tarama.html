@@ -3,22 +3,24 @@
 {% block kapsam %}Ön tarama modeli ABD'deki yetişkinlerin anket cevaplarıyla eğitilmiştir, başka ülkelerde yanılabilir.{% endblock %}
 {% block icerik %}
 <h1>Ön tarama</h1>
-<p class="aciklama">18 yaş ve üstü, diyabet tanısı almamış kişiler için. Bütün soruları cevaplayın.</p>
 {% if hatalar %}<p class="uyari" role="alert">Eksik veya hatalı cevaplar var, kırmızı alanları düzeltin.</p>{% endif %}
 <form method="post" novalidate>
   <input type="hidden" name="anahtar" value="{{ session.anahtar }}">
+{% if not soru %}
+  <p class="aciklama">18 yaş ve üstü, diyabet tanısı almamış kişiler için. Önce temel bilgilerinizi girin.
+    Sonra sorular tek tek gelecek ve sonuç netleşince bitecek (en çok {{ tr.EN_COK_SORU }} soru).</p>
   <div class="alanlar uclu">
-  {% for ad, soru, birim, en_az, en_cok in sayilar %}
+  {% for ad, metin, birim, en_az, en_cok in tr.SAYILAR %}
     <div class="alan {{ 'hatali' if ad in hatalar }}">
-      <label for="{{ ad }}">{{ soru }}</label>
+      <label for="{{ ad }}">{{ metin }}</label>
       <div class="kutu"><input id="{{ ad }}" name="{{ ad }}" inputmode="decimal" autocomplete="off" value="{{ form.get(ad, '') }}"><span>{{ birim }}</span></div>
       {% if ad in hatalar %}<p class="hata">{{ hatalar[ad] }}</p>{% endif %}
     </div>
   {% endfor %}
   </div>
-  {% for ad, soru, secenekler in secmeli %}
+  {% set ad, metin, secenekler = tr.CINSIYET %}
   <fieldset class="{{ 'hatali' if ad in hatalar }}">
-    <legend>{{ soru }}</legend>
+    <legend>{{ metin }}</legend>
     <div class="secenekler">
     {% for deger, yazi in secenekler %}
       <label><input type="radio" name="{{ ad }}" value="{{ deger }}" {{ 'checked' if form.get(ad) == deger }}><span>{{ yazi }}</span></label>
@@ -26,12 +28,30 @@
     </div>
     {% if ad in hatalar %}<p class="hata">{{ hatalar[ad] }}</p>{% endif %}
   </fieldset>
-  {% endfor %}
   <div class="alan kod {{ 'hatali' if 'kod' in hatalar }}">
     <label for="kod">Kayıt kodu (isteğe bağlı)</label>
     <div class="kutu"><input id="kod" name="kod" maxlength="12" autocomplete="off" value="{{ form.get('kod', '') }}" placeholder="örnek: K-001"></div>
     {% if 'kod' in hatalar %}<p class="hata">{{ hatalar.kod }}</p>{% else %}<p class="kucuk">Ad soyad veya T.C. kimlik no yazmayın.</p>{% endif %}
   </div>
-  <button>Sonucu göster</button>
+  <button>Devam</button>
+{% else %}
+  {# Önceki cevaplar sayfada gizli taşınır; sunucu her seferinde hepsini yeniden kontrol eder. #}
+  {% for ad in ['yas', 'boy', 'kilo', 'Sex', 'kod'] + (tr.SIRA | list) %}
+    {% if ad != soru and form.get(ad) is not none %}<input type="hidden" name="{{ ad }}" value="{{ form.get(ad) }}">{% endif %}
+  {% endfor %}
+  <input type="hidden" name="soru" value="{{ soru }}">
+  <p class="aciklama">Soru {{ sira }} · Sonuç netleşince sorular biter.</p>
+  {% set metin, secenekler = tr.SORULAR[soru] %}
+  <fieldset class="{{ 'hatali' if soru in hatalar }}">
+    <legend>{{ metin }}</legend>
+    <div class="secenekler">
+    {% for deger, yazi in secenekler %}
+      <label><input type="radio" name="{{ soru }}" value="{{ deger }}"><span>{{ yazi }}</span></label>
+    {% endfor %}
+    </div>
+    {% if soru in hatalar %}<p class="hata">{{ hatalar[soru] }}</p>{% endif %}
+  </fieldset>
+  <button>Devam</button>
+{% endif %}
 </form>
 {% endblock %}
